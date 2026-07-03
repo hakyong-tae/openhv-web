@@ -61,8 +61,21 @@ openhv-web/
 - `loadBootResource` 재작성 훅 제거 — 어셈블리를 `assets/_framework/` → `_framework/` 한곳으로 통합
   (원본 게이트웨이는 두 경로 다 서빙했지만 pdb 등 일부 타입이 재작성 안 돼 integrity 오류 발생)
 
-## Verse8 업로드 메모
+## 배포 결과 (2026-07-03)
 
-- 146MB — V8 GitLab 직접 업로드 부적합 (40MB WASM도 불안정했음, Maple Maze 사례)
-- 경로: Netlify Drop(dist) + V8 리다이렉트 (freedoom-web 패턴)
-- COOP/COEP: dotnet wasm 단일스레드 빌드면 헤더 불필요 → Netlify _headers 생략 가능 (확인 필요)
+- **호스팅: GitHub Pages** — https://hakyong-tae.github.io/openhv-web/ (라이브 검증 완료: 부팅→메뉴)
+  - 저장소: github.com/hakyong-tae/openhv-web (public)
+  - `main` = 소스, `gh-pages` = 빌드 산출물(dist) at root, Pages source = gh-pages/
+  - **`.nojekyll` 필수** — 없으면 Jekyll이 `_framework/`(언더스코어) 디렉토리를 통째로 제외 → 전면 붕괴
+  - 단일스레드 빌드라 COOP/COEP 헤더 불필요. wasm은 `application/wasm`로 정상 서빙됨
+  - 서브패스(`/openhv-web/`) 안전: 모든 경로가 상대 + Blazor가 `document.baseURI`로 해석 (`<base>` 태그 없음)
+- **112MB 단일 파일 → GitHub 100MB 리밋 회피**: `mods-bundle.bin`을 45MB 3조각으로 split,
+  `asset-bundles.json`의 `dataParts`에 나열, 로더 `fetchBundleBytes`가 부팅 시 concat. 재조립 바이트 원본 동일 확인.
+
+## Verse8 연결 (리다이렉트 방식)
+
+- V8 직접 호스팅 부적합(146MB, 40MB WASM도 불안정 — Maple Maze). 외부(GitHub Pages) 호스팅 + V8 리다이렉트.
+- iframe보다 **리다이렉트**가 안전 (부모 V8 CSP/COEP가 외부 WASM 차단 가능 — freedoom 패턴)
+- 준비물: `verse8/index.html` — 타이틀 카드 + "Play" 버튼(github.io로 이동, iframe이면 top-level 이동)
+- **남은 수동 단계**: Verse8에서 새 프로젝트 생성(1회용 GitLab 토큰 발급) → 그 repo에 `verse8/index.html`을
+  `index.html`로 push. 토큰은 매 세션 새로 발급되므로 사용자가 제공해야 함.
